@@ -42,20 +42,39 @@ if (env.NODE_ENV === 'production') {
 }
 
 // CORS Configuration
-const corsOptions = {
-  origin: (origin, callback) => {
-    const isLocalhost = !origin || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:') || origin.startsWith('http://[::1]:');
-    if (isLocalhost || origin === env.CLIENT_URL) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+const isOriginAllowed = (req) => {
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  const protocol = req.headers['x-forwarded-proto'] || 
+                   (req.socket && req.socket.encrypted ? 'https' : 'http') || 
+                   'http';
+  const sameOriginUrl = `${protocol}://${host}`;
+
+  const isLocalhost = !origin || 
+                      origin.startsWith('http://localhost:') || 
+                      origin.startsWith('http://127.0.0.1:') || 
+                      origin.startsWith('http://[::1]:');
+  const isClientUrl = origin === env.CLIENT_URL;
+  const isSameOrigin = origin === sameOriginUrl;
+
+  return isLocalhost || isClientUrl || isSameOrigin;
 };
-app.use(cors(corsOptions));
+
+const corsOptionsDelegate = (req, callback) => {
+  const allowed = isOriginAllowed(req);
+  if (allowed) {
+    callback(null, {
+      origin: true,
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    });
+  } else {
+    callback(new Error('Not allowed by CORS'));
+  }
+};
+
+app.use('/api', cors(corsOptionsDelegate));
 
 // Body Parsers & Input Sanitization
 app.use(express.json({ limit: '10mb' }));

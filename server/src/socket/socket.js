@@ -9,11 +9,35 @@ let io = null;
  * @param {object} httpServer - Node.js HTTP Server instance
  */
 export const initSocket = (httpServer) => {
+  const isOriginAllowed = (req) => {
+    const origin = req.headers.origin;
+    const host = req.headers.host;
+    const protocol = req.headers['x-forwarded-proto'] || 
+                     (req.socket && req.socket.encrypted ? 'https' : 'http') || 
+                     'http';
+    const sameOriginUrl = `${protocol}://${host}`;
+
+    const isLocalhost = !origin || 
+                        origin.startsWith('http://localhost:') || 
+                        origin.startsWith('http://127.0.0.1:') || 
+                        origin.startsWith('http://[::1]:');
+    const isClientUrl = origin === process.env.CLIENT_URL;
+    const isSameOrigin = origin === sameOriginUrl;
+
+    return isLocalhost || isClientUrl || isSameOrigin;
+  };
+
+  const corsOptionsDelegate = (req, callback) => {
+    const allowed = isOriginAllowed(req);
+    if (allowed) {
+      callback(null, { origin: true, credentials: true });
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  };
+
   io = new Server(httpServer, {
-    cors: {
-      origin: process.env.CLIENT_URL || 'http://localhost:5173',
-      credentials: true,
-    },
+    cors: corsOptionsDelegate,
     pingTimeout: 60000,
     pingInterval: 25000,
   });

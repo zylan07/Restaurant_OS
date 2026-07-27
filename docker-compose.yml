@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  # 1. RestaurantOS Backend Server
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: restaurant_os_backend
+    restart: always
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://mongodb:27017/restaurant_os?retryWrites=true&w=majority
+      - JWT_SECRET=production_docker_jwt_secret_key_12345
+      - JWT_EXPIRES_IN=7d
+      - CLIENT_URL=http://localhost:5173
+    depends_on:
+      - mongodb
+
+  # 2. MongoDB Primary Database
+  mongodb:
+    image: mongo:7.0
+    container_name: restaurant_os_mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  # 3. Mongo Express Web Administration Dashboard
+  mongo-express:
+    image: mongo-express:1.0
+    container_name: restaurant_os_mongo_express
+    restart: always
+    ports:
+      - "8081:8081"
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=mongodb
+      - ME_CONFIG_MONGODB_PORT=27017
+    depends_on:
+      - mongodb
+
+volumes:
+  mongodb_data:
